@@ -177,7 +177,7 @@ spec:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends \
             ca-certificates cryptsetup-bin curl erofs-utils fdisk gnupg jq \
-            openssl python3 skopeo systemd systemd-container zstd >/dev/null
+            openssl python3 skopeo systemd systemd-container systemd-repart zstd >/dev/null
 
           cd /work/repo
           VERSION="$(tr -d '[:space:]' < VERSION)"

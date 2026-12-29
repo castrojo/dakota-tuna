@@ -30,13 +30,14 @@ test-repart:
     trap 'rm -rf "$tmp"' EXIT
     mkdir -p \
       "$tmp/stage/usr/bin" \
-      "$tmp/stage/usr/libexec" \
+      "$tmp/stage/usr/libexec/tuna-extensions" \
       "$tmp/stage/usr/lib/x86_64-linux-gnu" \
       "$tmp/stage/usr/lib/pam.d" \
       "$tmp/stage/usr/lib/environment.d" \
       "$tmp/stage/usr/lib/systemd/user/localsearch-3.service.d" \
       "$tmp/stage/usr/lib/extension-release.d" \
       "$tmp/stage/usr/share/wayland-sessions" \
+      "$tmp/stage/usr/share/tuna/extensions" \
       "$tmp/stage/usr/share/tuna-desktop/glib-2.0/schemas" \
       "$tmp/stage/usr/share/xdg-desktop-portal/portals"
     for f in tuna-compositor tuna-session tuna-shell-gtk runa-tuna tuna-settings; do
@@ -45,6 +46,9 @@ test-repart:
     done
     cp files/tuna-sysext-session "$tmp/stage/usr/libexec/tuna-sysext-session"
     chmod 0755 "$tmp/stage/usr/libexec/tuna-sysext-session"
+    printf '#!/bin/sh\n' > "$tmp/stage/usr/libexec/tuna-extensions/tuna-ext-command-menu"
+    chmod 0755 "$tmp/stage/usr/libexec/tuna-extensions/tuna-ext-command-menu"
+    touch "$tmp/stage/usr/share/tuna/extensions/org.tuna.extensions.Tailscale.toml"
     touch "$tmp/stage/usr/lib/x86_64-linux-gnu/libseat.so.1"
     touch "$tmp/stage/usr/share/wayland-sessions/tuna.desktop"
     touch "$tmp/stage/usr/share/wayland-sessions/tuna-gtk.desktop"
@@ -52,6 +56,7 @@ test-repart:
     cp files/60-tuna-desktop.conf "$tmp/stage/usr/lib/environment.d/60-tuna-desktop.conf"
     touch "$tmp/stage/usr/lib/systemd/user/tuna-session.target"
     cp files/50-tuna-session-class.conf "$tmp/stage/usr/lib/systemd/user/localsearch-3.service.d/50-tuna-session-class.conf"
+    cp files/zz3-dakota-tuna-defaults.gschema.override "$tmp/stage/usr/share/tuna-desktop/glib-2.0/schemas/zz3-dakota-tuna-defaults.gschema.override"
     touch "$tmp/stage/usr/share/tuna-desktop/glib-2.0/schemas/gschemas.compiled"
     touch "$tmp/stage/usr/share/xdg-desktop-portal/portals/tuna.portal"
     printf 'ID=_any\nARCHITECTURE=x86-64\nSYSEXT_SCOPE=system\nSYSEXT_ID=tuna-desktop\nSYSEXT_VERSION_ID=0.0.0\nIMAGE_ID=tuna-desktop\nIMAGE_VERSION=0.0.0\nEXTENSION_RELOAD_MANAGER=1\n' \

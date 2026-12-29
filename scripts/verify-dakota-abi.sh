@@ -71,8 +71,9 @@ for bin in tuna-compositor tuna-session tuna-shell-gtk tuna-greeter tuna-identit
   fi
 done
 
-echo "=== Checking isolated GSettings schemas ==="
-SCHEMAS="$(XDG_DATA_DIRS="$STAGE_DIR/usr/share/tuna-desktop:/usr/share" gsettings list-schemas)"
+echo "=== Checking isolated GSettings schemas & extension replacement defaults ==="
+export XDG_DATA_DIRS="$STAGE_DIR/usr/share/tuna-desktop:/usr/share"
+SCHEMAS="$(gsettings list-schemas)"
 for req in org.tuna.shell org.gnome.desktop.interface; do
   if ! grep -qx "$req" <<< "$SCHEMAS"; then
     echo "ERROR: Schema '$req' missing when XDG_DATA_DIRS includes /usr/share/tuna-desktop" >&2
@@ -80,6 +81,33 @@ for req in org.tuna.shell org.gnome.desktop.interface; do
   fi
 done
 echo "Both org.tuna.shell and org.gnome.desktop.interface are visible."
+
+check_gsettings() {
+  local schema="$1" key="$2" expected="$3"
+  local actual
+  actual="$(gsettings get "$schema" "$key")"
+  if [ "$actual" != "$expected" ]; then
+    echo "ERROR: Expected $schema $key = $expected, got $actual" >&2
+    exit 1
+  fi
+}
+check_gsettings org.tuna.shell.dock enabled true
+check_gsettings org.tuna.shell.blur enabled true
+check_gsettings org.tuna.shell.tray enabled true
+check_gsettings org.tuna.shell.caffeine show-toggle true
+check_gsettings org.tuna.shell.search fuzzy-app-search true
+check_gsettings org.tuna.shell.app-menu flatpak-store-pages true
+check_gsettings org.tuna.shell.screenshot gradia-integration true
+check_gsettings org.tuna.shell.wm corner-tiling true
+
+ENABLED_EXTS="$(gsettings get org.tuna.shell.extensions enabled-extensions)"
+for ext in org.tuna.extensions.CommandMenu org.tuna.extensions.Tailscale; do
+  if ! grep -q "$ext" <<< "$ENABLED_EXTS"; then
+    echo "ERROR: Expected $ext in org.tuna.shell.extensions enabled-extensions, got $ENABLED_EXTS" >&2
+    exit 1
+  fi
+done
+echo "All Dakota extension replacement defaults verified."
 
 echo "=== Checking vendor PAM files ==="
 test -f "$STAGE_DIR/usr/lib/pam.d/tuna-lock"

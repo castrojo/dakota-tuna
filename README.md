@@ -92,6 +92,30 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 gh attestation verify SHA256SUMS --repo castrojo/dakota-tuna
 ```
 
+## Complete Dakota Extension Transformation
+
+Tuna Desktop does not run GNOME Shell JavaScript extensions — instead, this sysext ships and pre-enables Tuna's native Rust equivalents (matching `tuna-os/ohio`) via private compiled defaults under `/usr/share/tuna-desktop/glib-2.0/schemas/`. Switching back to **GNOME** at GDM or unmerging the sysext leaves your GNOME session and extensions completely untouched.
+
+| Dakota GNOME Extension | Tuna Desktop Replacement | Default |
+|---|---|---|
+| Dash to Dock | Built-in dock (`org.tuna.shell.dock`) | On (bottom, autohide, intellihide) |
+| Blur my Shell | Built-in compositor blur (`org.tuna.shell.blur`) | On (panel, dash, quick settings, popups) |
+| Caffeine | Built-in Quick Settings toggle (`org.tuna.shell.caffeine`) | On |
+| AppIndicator / KStatusNotifierItem | Built-in StatusNotifier tray (`org.tuna.shell.tray`) | On |
+| Fuzzy Application Search | Built-in app search ranking (`org.tuna.shell.search`) | On |
+| Bazaar Companion | Built-in app-menu store pages + update indicator | On (`io.github.kolunmi.Bazaar`) |
+| Gradia Integration | Built-in screenshot actions (`org.tuna.shell.screenshot`) | On |
+| Tiling Shell | Built-in quarter tiling + scrollable strip tiling (`Super+Shift+T`) | Quarter tiling on |
+| Audio Devices Hider & Renamer | Built-in Sound menu filtering & renaming | Available |
+| GSConnect | Out-of-process Rust port: **Valent** (`org.tuna.extensions.Valent`) | On |
+| Custom Command Menu | Out-of-process Rust port (`org.tuna.extensions.CommandMenu`) | On |
+| BudsLink Companion | Out-of-process Rust port (`org.tuna.extensions.BudsLink`) | On |
+| Tailscale Quick Settings | Out-of-process Rust port (`org.tuna.extensions.Tailscale`) | On |
+| Syncthing Toggle | Out-of-process Rust port (`org.tuna.extensions.Syncthing`) | Installed (opt-in) |
+| Power Status Color | Out-of-process Rust port (`org.tuna.extensions.PowerStatus`) | Installed (opt-in) |
+
+Also enabled by default (matching Ohio): editable Quick Settings (`org.tuna.shell.quick-settings`), clipboard history on `Super+V` (`org.tuna.shell.clipboard`), and shake-to-find pointer (`org.tuna.shell.pointer`).
+
 ## Architecture & Compatibility Notes
 
 - **Zero `/usr` collisions with Dakota:**

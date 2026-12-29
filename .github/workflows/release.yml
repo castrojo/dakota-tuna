@@ -50,6 +50,7 @@ jobs:
             python3 \
             systemd \
             systemd-container \
+            systemd-repart \
             zstd
 
       - name: Build sysext/tuna-desktop.bst in BuildStream

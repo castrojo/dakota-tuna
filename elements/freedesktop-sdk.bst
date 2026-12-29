@@ -60,5 +60,19 @@ config:
     # not the Flatpak runtime, as its easy to bundle when needed.
     components/zenity.bst: gnome-build-meta.bst:void/zenity.bst
 
-    # Keep kernel selection out of the sysext project; Dakota owns the kernel.
+    components/_private/systemd-base.bst: gnome-build-meta.bst:core-deps/systemd-base.bst
+    components/systemd.bst: gnome-build-meta.bst:core-deps/systemd.bst
+    components/systemd-ukify.bst: gnome-build-meta.bst:core-deps/systemd-ukify.bst
+    components/systemd-libs.bst: gnome-build-meta.bst:core-deps/systemd-libs.bst
+
+    # swick has signed up for dealing with all the issues from building these from git
+    components/_private/xdg-desktop-portal-base.bst: gnome-build-meta.bst:core-deps/xdg-desktop-portal-base.bst
+    components/xdg-desktop-portal.bst: gnome-build-meta.bst:core-deps/xdg-desktop-portal.bst
+    components/flatpak.bst: gnome-build-meta.bst:core-deps/flatpak.bst
+
+    # gnome-calendar still requires libical 3.x. Nothing in the flatpak runtimes depends
+    # on it, so this can be reverted in a stable branch
+    components/libical.bst: gnome-build-meta.bst:core-deps/libical3.bst
+
+    # Keep kernel/mesa selection out of the sysext project; Dakota owns the kernel.
     # All SDK/GNOME overrides above stay identical to Dakota so cache keys match.

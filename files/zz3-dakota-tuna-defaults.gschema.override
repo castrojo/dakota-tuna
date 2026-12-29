@@ -1,0 +1,84 @@
+# Complete Dakota GNOME Shell extension replacement defaults for Tuna Desktop.
+# Compiled into /usr/share/tuna-desktop/glib-2.0/schemas/gschemas.compiled so
+# Dakota's own GNOME schemas stay completely untouched when switching back or
+# unmerging the sysext.
+
+# Out-of-process Tuna extension ports replacing Dakota's default extensions:
+# Valent (replaces GSConnect), Custom Command Menu, BudsLink Companion, Tailscale QS.
+# Syncthing and PowerStatus also ship installed and toggleable via tuna-extensions.
+[org.tuna.shell.extensions]
+enabled-extensions=['org.tuna.extensions.Valent', 'org.tuna.extensions.CommandMenu', 'org.tuna.extensions.BudsLink', 'org.tuna.extensions.Tailscale']
+
+# Built-in Dash to Dock (replaces dash-to-dock@micxgx.gmail.com)
+[org.tuna.shell.dock]
+enabled=true
+dock-position='BOTTOM'
+dock-fixed=false
+autohide=true
+intellihide=true
+intellihide-mode='FOCUS_APPLICATION_WINDOWS'
+dash-max-icon-size=48
+icon-size-fixed=false
+extend-height=false
+show-favorites=true
+show-running=true
+show-show-apps-button=true
+show-trash=true
+show-mounts=true
+running-indicator-style='DEFAULT'
+click-action='cycle-windows'
+scroll-action='do-nothing'
+
+# Built-in Blur my Shell (replaces blur-my-shell@aunetx)
+[org.tuna.shell.blur]
+enabled=true
+panel=true
+panel-opaque-near-windows=false
+dash=true
+quick-settings=true
+
+[org.tuna.shell.blur-my-shell]
+sigma=30
+brightness=0.6
+
+[org.tuna.shell.blur-my-shell.popup]
+blur=true
+
+# Built-in Caffeine (replaces caffeine@patapon.info)
+[org.tuna.shell.caffeine]
+show-toggle=true
+
+# Built-in AppIndicator tray (replaces appindicatorsupport@rgcjonas.gmail.com)
+[org.tuna.shell.tray]
+enabled=true
+
+# Built-in Fuzzy Application Search (replaces fuzzy-application-search@mkhl.codeberg.page)
+[org.tuna.shell.search]
+fuzzy-app-search=true
+
+# Built-in Bazaar Companion + Update Indicator (replaces bazaar-integration@kolunmi.github.io)
+[org.tuna.shell.app-menu]
+flatpak-store-pages=true
+store-app-id='io.github.kolunmi.Bazaar'
+
+[org.tuna.shell.updates]
+enabled=true
+
+# Built-in Gradia integration (replaces gradia-integration@alexandervanhee.github.io)
+[org.tuna.shell.screenshot]
+gradia-integration=true
+
+# Built-in quarter tiling (replaces tilingshell@ferrarodomenico.com; scrollable strip tiling also built-in)
+[org.tuna.shell.wm]
+corner-tiling=true
+
+# Editable Quick Settings, Clipboard History (Super+V), and Shake to Find (matching Ohio)
+[org.tuna.shell.quick-settings]
+editable=true
+
+[org.tuna.shell.clipboard]
+enabled=true
+toggle-clipboard-history=['<Super>v']
+
+[org.tuna.shell.pointer]
+shake-to-find=true

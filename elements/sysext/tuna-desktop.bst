@@ -10,6 +10,8 @@ sources:
   path: files/60-tuna-desktop.conf
 - kind: local
   path: files/50-tuna-session-class.conf
+- kind: local
+  path: files/zz3-dakota-tuna-defaults.gschema.override
 
 build-depends:
 - core/sandbox-tools.bst
@@ -109,6 +111,8 @@ config:
         install -Dm0644 "$schema" "$usr/share/tuna-desktop/glib-2.0/schemas/$(basename "$schema")"
       fi
     done
+    install -Dm0644 zz3-dakota-tuna-defaults.gschema.override \
+      "$usr/share/tuna-desktop/glib-2.0/schemas/zz3-dakota-tuna-defaults.gschema.override"
     glib-compile-schemas --strict "$usr/share/tuna-desktop/glib-2.0/schemas"
 
     # Tuna extension ports, manifests, icons, screenshots, and private schemas

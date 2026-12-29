@@ -73,6 +73,8 @@ for required in \
   '^/usr/bin/runa-tuna$' \
   '^/usr/bin/tuna-settings$' \
   '^/usr/libexec/tuna-sysext-session$' \
+  '^/usr/libexec/tuna-extensions/tuna-ext-command-menu$' \
+  '^/usr/share/tuna/extensions/org\.tuna\.extensions\.Tailscale\.toml$' \
   '^/usr/lib/(x86_64|aarch64)-linux-gnu/libseat\.so\.1$' \
   '^/usr/share/wayland-sessions/tuna\.desktop$' \
   '^/usr/share/wayland-sessions/tuna-gtk\.desktop$' \
@@ -81,6 +83,7 @@ for required in \
   '^/usr/lib/systemd/user/tuna-session\.target$' \
   '^/usr/lib/systemd/user/localsearch-3\.service\.d/50-tuna-session-class\.conf$' \
   '^/usr/share/tuna-desktop/glib-2\.0/schemas/gschemas\.compiled$' \
+  '^/usr/share/tuna-desktop/glib-2\.0/schemas/zz3-dakota-tuna-defaults\.gschema\.override$' \
   '^/usr/share/xdg-desktop-portal/portals/tuna\.portal$' \
   '^/usr/lib/extension-release\.d/extension-release\.tuna-desktop$'
 do
