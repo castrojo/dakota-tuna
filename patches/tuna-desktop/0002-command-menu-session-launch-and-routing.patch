@@ -12,11 +12,11 @@ Also route Dakota's stock Custom Command Menu entries for
 Manager to `tuna-extensions`.
 
 ---
- crates/extension-ports/src/command.rs | 74 +++++++++++++++++++++++++--
+ crates/extension-ports/src/command.rs | 74 +++++++++++++++++++++++++++++++++--
  1 file changed, 71 insertions(+), 3 deletions(-)
 
 diff --git a/crates/extension-ports/src/command.rs b/crates/extension-ports/src/command.rs
-index 0000000..1111111 100644
+index 54ab32d..89918b9 100644
 --- a/crates/extension-ports/src/command.rs
 +++ b/crates/extension-ports/src/command.rs
 @@ -1,6 +1,7 @@
@@ -27,17 +27,12 @@ index 0000000..1111111 100644
  use std::io::Read;
  use std::process::{Command, Stdio};
  use std::time::{Duration, Instant};
-@@ -52,14 +53,57 @@ pub fn run(program: &str, args: &[&str], timeout: Duration) -> Option<Output> {
+@@ -51,11 +52,58 @@ pub fn run(program: &str, args: &[&str], timeout: Duration) -> Option<Output> {
  
  /// Start `bash -c command` detached (a menu's command), with no
  /// standard input.
-+///
-+/// Commands from `tuna-ext-command-menu` run inside the extension
-+/// supervisor's stripped environment (no `XDG_CURRENT_DESKTOP`,
-+/// `WAYLAND_DISPLAY`, or `DISPLAY`). Launching via `systemd-run --user`
-+/// runs them inside the real user session with its full environment and
-+/// normal resource limits, and routes Dakota's Settings/About/Extensions
-+/// entries to their Tuna equivalents.
++/// Route Dakota's stock Settings, About, and Extensions entries to their
++/// Tuna equivalents without altering unrelated or compound shell commands.
 +fn translate_for_tuna(command: &str) -> Cow<'_, str> {
 +    let trimmed = command.trim();
 +    if trimmed.contains([';', '|', '\n', '`', '$']) || trimmed.contains("&&") {
@@ -72,7 +67,16 @@ index 0000000..1111111 100644
 -        .args(["bash", "-c", command])
 +    let effective = translate_for_tuna(command);
 +    let mut child = Command::new("systemd-run")
-+        .args(["--user", "--collect", "--quiet", "--", "/usr/bin/env", "bash", "-c", &effective])
++        .args([
++            "--user",
++            "--collect",
++            "--quiet",
++            "--",
++            "/usr/bin/env",
++            "bash",
++            "-c",
++            &effective,
++        ])
          .stdin(Stdio::null())
 -        .spawn()?;
 +        .spawn()
@@ -85,7 +89,7 @@ index 0000000..1111111 100644
      // Reap it in the background so it never lingers as a zombie.
      std::thread::spawn(move || {
          let _ = child.wait();
-@@ -76,4 +120,28 @@ mod tests {
+@@ -75,4 +123,24 @@ mod tests {
          assert!(run("sleep", &["5"], Duration::from_millis(100)).is_none());
          assert!(run("/nonexistent/program", &[], Duration::from_secs(1)).is_none());
      }
@@ -103,15 +107,10 @@ index 0000000..1111111 100644
 +        let ext = translate_for_tuna("/usr/bin/flatpak run com.mattjakeman.ExtensionManager");
 +        assert!(ext.contains("exec tuna-extensions;"));
 +
-+        assert_eq!(
-+            translate_for_tuna("xdg-terminal-exec"),
-+            "xdg-terminal-exec"
-+        );
++        assert_eq!(translate_for_tuna("xdg-terminal-exec"), "xdg-terminal-exec");
 +        assert_eq!(
 +            translate_for_tuna("gnome-control-center && echo done"),
 +            "gnome-control-center && echo done"
 +        );
 +    }
  }
--- 
-2.47.0
