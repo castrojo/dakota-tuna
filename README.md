@@ -4,6 +4,8 @@ Signed `systemd-sysext` (EROFS + `dm-verity` DDI) of [Tuna Desktop](https://tuna
 
 Drop it onto an existing Dakota system to select **Tuna Desktop** (Runa shell with automatic GTK4 fallback) or **Tuna Desktop (GTK fallback)** right from GDM — without replacing GNOME, touching `/etc`, or rebasing your OS image.
 
+![Tuna Desktop running as a signed systemd-sysext on Project Bluefin Dakota with systemd-sysext status and bootc status](docs/screenshot-tuna-dakota.png)
+
 > **Status:** Tuna Desktop is beta software (`v1.0.0-beta.4+main`). GNOME Shell extensions do not run under Tuna Desktop, and hardware/GPU acceleration is still actively maturing upstream. See [tuna-os/tuna-desktop](https://github.com/tuna-os/tuna-desktop) for upstream status.
 
 ## Install on Dakota (Recommended: `systemd-sysupdate` + `dm-verity`)
