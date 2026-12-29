@@ -35,7 +35,7 @@ spec:
           ephemeral-storage: 40Gi
         limits:
           cpu: "8"
-          memory: 14Gi
+          memory: 16Gi
           ephemeral-storage: 80Gi
       volumeMounts:
       - name: kvm
@@ -97,7 +97,7 @@ spec:
         truncate -s 25G /work/target.raw
 
         log "Phase A.2: Boot outer helper VM with target.raw on /dev/vdb"
-        qemu-system-x86_64 -machine q35,accel=kvm -cpu host -m 8192 -smp 6 \
+        qemu-system-x86_64 -machine q35,accel=kvm -cpu host -m 10240 -smp 6 \
           -kernel /work/vmlinuz -initrd /work/initramfs.img \
           -append "root=/dev/vda rw systemd.firstboot=no console=ttyS0,115200" \
           -drive if=none,id=d0,file=/work/outer.raw,format=raw,cache=unsafe \
@@ -117,16 +117,24 @@ spec:
 
         log "Phase A.3: Install Dakota via bootc install to-disk onto /dev/vdb"
         $SSH "bash -euo pipefail" <<EOF
-          # Note: use the real exo Zot image inside the VM (reaches LAN via user-mode NAT)
+          # Match projectbluefin/dakota/Justfile's exact bootc install to-disk invocation.
           podman pull --tls-verify=false ${IMG}
+          podman tag ${IMG} ghcr.io/projectbluefin/dakota:testing
+          df -h / /tmp /var/tmp
           podman run --rm --privileged --pid=host \
+            -e TMPDIR=/var/tmp \
+            -v /var/tmp:/var/tmp \
             -v /dev:/dev \
             -v /var/lib/containers:/var/lib/containers \
             --security-opt label=type:unconfined_t \
-            ${IMG} \
-            bootc install to-disk --composefs-backend \
-              --target-imgref=ghcr.io/projectbluefin/dakota:testing \
-              --wipe /dev/vdb
+            ghcr.io/projectbluefin/dakota:testing \
+            bootc install to-disk \
+              --filesystem xfs \
+              --wipe \
+              --composefs-backend \
+              --bootloader systemd \
+              --karg systemd.firstboot=no \
+              /dev/vdb
 
           partprobe /dev/vdb || true
           udevadm settle || true
