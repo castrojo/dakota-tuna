@@ -10,7 +10,7 @@ Drop it onto an existing Dakota system to select **Tuna Desktop** (Runa shell wi
 
 ## Install on Dakota (Recommended: `systemd-sysupdate` + `dm-verity`)
 
-`systemd-sysupdate` downloads and verifies `SHA256SUMS.gpg` against `/etc/systemd/import-pubring.pgp`, then stages versioned `.raw` DDIs into `/var/lib/extensions/tuna-desktop.raw.v/` (per `systemd.v(7)`). Installing `tuna-sysext-verity.crt` into `/etc/verity.d/` enables `dm-verity` signature enforcement (`--image-policy=root=signed`).
+`systemd-sysupdate` downloads and verifies `SHA256SUMS.gpg` against `/etc/systemd/import-pubring.pgp` (or `/etc/systemd/import-pubring.gpg` when that already exists on the host — per `sysupdate.d(5)`, creating `.pgp` stops systemd from reading `.gpg`), then stages versioned `.raw` DDIs into `/var/lib/extensions/tuna-desktop.raw.v/` (per `systemd.v(7)`). Installing `tuna-sysext-verity.crt` into `/etc/verity.d/` enables `dm-verity` signature enforcement (`--image-policy=root=signed`).
 
 ```bash
 RELEASE_URL="https://github.com/castrojo/dakota-tuna/releases/latest/download"
@@ -21,8 +21,13 @@ sudo install -d /etc/verity.d /etc/sysupdate.tuna-desktop.d /etc/systemd
 curl -fsSL "$RELEASE_URL/tuna-sysext-verity.crt" | sudo tee /etc/verity.d/tuna-sysext-verity.crt >/dev/null
 
 # Add OpenPGP metadata key WITHOUT clobbering existing sysext keys
-# (safe alongside dakota-sysext-kanidm or developer-experience)
-curl -fsSL "$RELEASE_URL/tuna-sysext-gpg.pgp" | sudo tee -a /etc/systemd/import-pubring.pgp >/dev/null
+# (preserves /etc/systemd/import-pubring.gpg on dakota:sysext-test hosts)
+if [ -f /etc/systemd/import-pubring.gpg ] && [ ! -f /etc/systemd/import-pubring.pgp ]; then
+  KEYRING=/etc/systemd/import-pubring.gpg
+else
+  KEYRING=/etc/systemd/import-pubring.pgp
+fi
+curl -fsSL "$RELEASE_URL/tuna-sysext-gpg.pgp" | sudo tee -a "$KEYRING" >/dev/null
 
 # Install systemd-sysupdate component and transfer definitions
 curl -fsSL "$RELEASE_URL/sysupdate.tuna-desktop.component" | sudo tee /etc/sysupdate.tuna-desktop.component >/dev/null
@@ -56,7 +61,22 @@ sudo systemd-sysext --image-policy=root=signed refresh
 
 *(Install `tuna-sysext-verity.crt` into `/etc/verity.d/` first if using `--image-policy=root=signed`.)*
 
-## Update & Rollback
+## Automatic Updates & Rollback
+
+Enable systemd's built-in update timer to check for and download signed updates automatically (15 min after boot, every 2–6 hours, and Saturdays; `systemd-sysupdate-notify-sysext.socket` refreshes merged sysexts automatically):
+
+```bash
+sudo systemctl enable --now systemd-sysupdate-update.timer
+```
+
+Check installed versions or trigger an on-demand update with `updatectl` (if `systemd-sysupdated` was already running before install, restart it once so the new component appears in `updatectl list`):
+
+```bash
+updatectl list
+sudo updatectl update component:tuna-desktop
+```
+
+Or run `systemd-sysupdate` directly:
 
 ```bash
 sudo /usr/lib/systemd/systemd-sysupdate --component=tuna-desktop update
