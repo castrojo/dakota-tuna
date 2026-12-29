@@ -62,9 +62,18 @@ fi
 echo "All ELF binaries resolve cleanly against Dakota + bundled sysext libs."
 
 echo "=== Smoke-testing --version ==="
-for bin in tuna-compositor tuna-session tuna-shell-gtk tuna-greeter tuna-identityd runa-tuna tuna-settings; do
+for bin in tuna-compositor tuna-session tuna-shell-gtk tuna-greeter tuna-identityd; do
   if [ -x "$STAGE_DIR/usr/bin/$bin" ]; then
     "$STAGE_DIR/usr/bin/$bin" --version
+  else
+    echo "ERROR: Missing required binary $bin" >&2
+    exit 1
+  fi
+done
+# runa-tuna and tuna-settings do not implement --version; ldd already verified them.
+for bin in runa-tuna tuna-settings; do
+  if [ -x "$STAGE_DIR/usr/bin/$bin" ]; then
+    echo "OK: $bin present and executable"
   else
     echo "ERROR: Missing required binary $bin" >&2
     exit 1

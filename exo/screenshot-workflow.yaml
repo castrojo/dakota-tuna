@@ -1,0 +1,391 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: dakota-tuna-screenshot-
+  namespace: argo
+spec:
+  activeDeadlineSeconds: 3600
+  serviceAccountName: argo
+  podGC:
+    strategy: OnWorkflowCompletion
+    deleteDelayDuration: 1h
+  entrypoint: capture
+  templates:
+  - name: capture
+    priorityClassName: bst-build
+    nodeSelector:
+      lab.projectbluefin.io/role: compute
+    volumes:
+    - name: kvm
+      hostPath:
+        path: /dev/kvm
+        type: CharDevice
+    - name: work
+      emptyDir:
+        sizeLimit: 80Gi
+    script:
+      image: 192.168.1.248:5000/dakota:testing
+      securityContext:
+        privileged: true
+        runAsUser: 0
+      resources:
+        requests:
+          cpu: "6"
+          memory: 12Gi
+          ephemeral-storage: 40Gi
+        limits:
+          cpu: "8"
+          memory: 14Gi
+          ephemeral-storage: 80Gi
+      volumeMounts:
+      - name: kvm
+        mountPath: /dev/kvm
+      - name: work
+        mountPath: /work
+      command: [bash]
+      source: |
+        set -euo pipefail
+        W=/work
+        cd "$W"
+        IMG="192.168.1.248:5000/dakota:testing"
+        RELEASE_URL="https://github.com/castrojo/dakota-tuna/releases/latest/download"
+
+        cleanup() {
+          for pidf in /work/outer.pid /work/target.pid; do
+            if [ -f "$pidf" ]; then
+              kill "$(cat "$pidf" 2>/dev/null)" 2>/dev/null || true
+            fi
+          done
+        }
+        trap cleanup EXIT
+
+        log() { echo; echo "######## $*"; }
+
+        # ------------------------------------------------------------------
+        # Phase A: Unpack outer helper VM and install real bootc target.raw
+        # ------------------------------------------------------------------
+        log "Phase A.1: Unpack ${IMG} into outer plain-root ext4 helper disk"
+        skopeo copy -q --src-tls-verify=false --dest-decompress "docker://${IMG}" oci:/work/oci:img
+        mkdir -p /work/root
+        MANI="$(jq -r '.manifests[0].digest' /work/oci/index.json | cut -d: -f2)"
+        for L in $(jq -r '.layers[].digest' "/work/oci/blobs/sha256/$MANI" | cut -d: -f2); do
+          tar -xpf "/work/oci/blobs/sha256/$L" -C /work/root --xattrs --xattrs-include='*' --numeric-owner
+        done
+        rm -rf /work/oci
+        R=/work/root
+        KVER="$(ls "$R/usr/lib/modules/" | head -1)"
+        cp "$R/usr/lib/modules/$KVER/vmlinuz" /work/vmlinuz
+        cp "$R/usr/lib/modules/$KVER/initramfs.img" /work/initramfs.img
+
+        ssh-keygen -q -t ed25519 -f /work/key -N ""
+        mkdir -p "$R/etc/systemd/system/multi-user.target.wants" "$R/var/roothome/.ssh" "$R/etc/containers/registries.conf.d"
+        ln -sf /usr/lib/systemd/system/sshd.service "$R/etc/systemd/system/multi-user.target.wants/sshd.service"
+        ssh-keygen -A -f "$R" >/dev/null 2>&1 || true
+        cp /work/key.pub "$R/var/roothome/.ssh/authorized_keys"
+        chmod 700 "$R/var/roothome/.ssh"
+        chmod 600 "$R/var/roothome/.ssh/authorized_keys"
+        cat > "$R/etc/containers/registries.conf.d/90-local-zot.conf" <<'EOF'
+        [[registry]]
+        location = "192.168.1.248:5000"
+        insecure = true
+        EOF
+
+        truncate -s 40G /work/outer.raw
+        mkfs.ext4 -q -L root -d "$R" /work/outer.raw
+        rm -rf "$R"
+
+        truncate -s 25G /work/target.raw
+
+        log "Phase A.2: Boot outer helper VM with target.raw on /dev/vdb"
+        qemu-system-x86_64 -machine q35,accel=kvm -cpu host -m 8192 -smp 6 \
+          -kernel /work/vmlinuz -initrd /work/initramfs.img \
+          -append "root=/dev/vda rw systemd.firstboot=no console=ttyS0,115200" \
+          -drive if=none,id=d0,file=/work/outer.raw,format=raw,cache=unsafe \
+          -device virtio-blk-pci,drive=d0 \
+          -drive if=none,id=d1,file=/work/target.raw,format=raw,cache=unsafe \
+          -device virtio-blk-pci,drive=d1 \
+          -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net0 \
+          -display none -serial file:/work/outer-serial.log -daemonize -pidfile /work/outer.pid
+
+        SSH="ssh -i /work/key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=3 -p 2222 root@127.0.0.1"
+        for i in $(seq 1 120); do
+          $SSH true 2>/dev/null && break
+          sleep 3
+        done
+        $SSH true
+        log "Outer VM SSH up after ~$((i*3))s"
+
+        log "Phase A.3: Install Dakota via bootc install to-disk onto /dev/vdb"
+        $SSH "bash -euo pipefail" <<EOF
+          # Note: use the real exo Zot image inside the VM (reaches LAN via user-mode NAT)
+          podman run --rm --privileged --pid=host -v /dev:/dev \
+            --security-opt label=type:unconfined_t \
+            --tls-verify=false \
+            ${IMG} \
+            bootc install to-disk --composefs-backend \
+              --target-imgref=ostree-unverified-registry:ghcr.io/projectbluefin/dakota:testing \
+              --wipe /dev/vdb
+
+          partprobe /dev/vdb || true
+          udevadm settle || true
+          lsblk -f /dev/vdb
+
+          # Find the newly installed root partition (largest partition on vdb)
+          ROOT_PART=\$(lsblk -rno NAME,FSTYPE,SIZE /dev/vdb | awk '\$2=="xfs" || \$2=="btrfs" || \$2=="ext4" {print "/dev/"\$1}' | tail -1)
+          echo "Mounting target root partition: \$ROOT_PART"
+          mkdir -p /mnt/target
+          mount "\$ROOT_PART" /mnt/target
+
+          shopt -s nullglob
+          etcs=(/mnt/target/state/deploy/*/etc /mnt/target/@/state/deploy/*/etc)
+          echo "Found deployment /etc dirs: \${etcs[*]}"
+          for etc in "\${etcs[@]}"; do
+            # Enable sshd + root authorized_keys for Phase B orchestration
+            mkdir -p "\$etc/systemd/system/multi-user.target.wants"
+            ln -sf /usr/lib/systemd/system/sshd.service "\$etc/systemd/system/multi-user.target.wants/sshd.service"
+
+            # GDM autologin as bluefin
+            mkdir -p "\$etc/gdm"
+            cat > "\$etc/gdm/custom.conf" <<'GDM'
+        [daemon]
+        AutomaticLoginEnable=True
+        AutomaticLogin=bluefin
+        GDM
+
+            # Passwordless sudo for bluefin
+            mkdir -p "\$etc/sudoers.d"
+            echo 'bluefin ALL=(ALL) NOPASSWD: ALL' > "\$etc/sudoers.d/zz-screenshot"
+            chmod 0440 "\$etc/sudoers.d/zz-screenshot"
+
+            # No welcome dialog, no idle blanking, no initial setup popup
+            mkdir -p "\$etc/dconf/db/distro.d"
+            cat > "\$etc/dconf/db/distro.d/99-screenshot" <<'DCONF'
+        [org/gnome/shell]
+        welcome-dialog-last-shown-version='99.0'
+
+        [org/gnome/desktop/session]
+        idle-delay=uint32 0
+        DCONF
+            dconf update "\$etc/dconf/db" || true
+
+            mkdir -p "\$etc/systemd/user"
+            ln -sf /dev/null "\$etc/systemd/user/gnome-initial-setup-first-login.service"
+          done
+
+          # Seed root SSH key into /var/roothome/.ssh (shared across deployments)
+          var_root="/mnt/target"
+          [ -d /mnt/target/state/deploy ] && var_root="/mnt/target"
+          [ -d /mnt/target/@/state/deploy ] && var_root="/mnt/target/@"
+          mkdir -p "\$var_root/var/roothome/.ssh"
+          cp /var/roothome/.ssh/authorized_keys "\$var_root/var/roothome/.ssh/authorized_keys"
+          chmod 700 "\$var_root/var/roothome/.ssh"
+          chmod 600 "\$var_root/var/roothome/.ssh/authorized_keys"
+
+          sync
+          umount /mnt/target
+          poweroff || true
+        EOF
+
+        for i in $(seq 1 30); do
+          kill -0 "$(cat /work/outer.pid)" 2>/dev/null || break
+          sleep 2
+        done
+        kill -9 "$(cat /work/outer.pid)" 2>/dev/null || true
+        rm -f /work/outer.pid /work/outer.raw
+
+        # ------------------------------------------------------------------
+        # Phase B: Boot real bootc Dakota VM with UEFI + virtio-vga 1440x900
+        # ------------------------------------------------------------------
+        log "Phase B.1: Locate OVMF firmware"
+        OVMF_CODE=""
+        OVMF_VARS_SRC=""
+        for pair in \
+          "/usr/share/qemu/edk2-x86_64-code.fd:/usr/share/qemu/edk2-i386-vars.fd" \
+          "/usr/share/edk2/ovmf/OVMF_CODE.fd:/usr/share/edk2/ovmf/OVMF_VARS.fd" \
+          "/usr/share/OVMF/OVMF_CODE_4M.fd:/usr/share/OVMF/OVMF_VARS_4M.fd"; do
+          c="${pair%%:*}"; v="${pair##*:}"
+          if [ -f "$c" ] && [ -f "$v" ]; then
+            OVMF_CODE="$c"; OVMF_VARS_SRC="$v"; break
+          fi
+        done
+        test -n "$OVMF_CODE" || { echo "ERROR: OVMF firmware not found" >&2; exit 1; }
+        cp "$OVMF_VARS_SRC" /work/OVMF_VARS.fd
+        echo "Using OVMF: $OVMF_CODE"
+
+        start_target_vm() {
+          rm -f /work/qemu.mon
+          qemu-system-x86_64 -machine q35,accel=kvm -cpu host -m 8192 -smp 6 \
+            -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
+            -drive if=pflash,format=raw,file=/work/OVMF_VARS.fd \
+            -drive if=none,id=disk,file=/work/target.raw,format=raw,cache=unsafe \
+            -device virtio-blk-pci,drive=disk \
+            -device virtio-vga,xres=1440,yres=900 \
+            -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2223-:22 -device virtio-net-pci,netdev=net0 \
+            -display none -monitor unix:/work/qemu.mon,server,nowait \
+            -serial file:/work/target-serial.log -daemonize -pidfile /work/target.pid
+        }
+
+        SSH_T="ssh -i /work/key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=3 -p 2223 root@127.0.0.1"
+        wait_ssh_target() {
+          local i
+          for i in $(seq 1 120); do
+            $SSH_T true 2>/dev/null && { echo "Target VM SSH up after ~$((i*3))s"; return 0; }
+            sleep 3
+          done
+          echo "ERROR: Target VM SSH failed" >&2
+          tail -n 100 /work/target-serial.log >&2 || true
+          exit 1
+        }
+
+        log "Phase B.2: First boot of bootc-installed Dakota"
+        start_target_vm
+        wait_ssh_target
+
+        log "Phase B.3: Create bluefin user, set Session=tuna, install README sysext"
+        $SSH_T "bash -euo pipefail" <<EOF
+          if ! id bluefin >/dev/null 2>&1; then
+            useradd -m -u 1000 -G wheel -s /bin/bash bluefin
+            echo "bluefin:bluefin" | chpasswd
+          fi
+          mkdir -p /var/lib/AccountsService/users
+          cat > /var/lib/AccountsService/users/bluefin <<'AS'
+        [User]
+        Session=tuna
+        SystemAccount=false
+        AS
+
+          # Run exact README install instructions!
+          RELEASE_URL="${RELEASE_URL}"
+          install -d /etc/verity.d /etc/sysupdate.tuna-desktop.d /etc/systemd
+          curl -fsSL "\$RELEASE_URL/tuna-sysext-verity.crt" -o /etc/verity.d/tuna-sysext-verity.crt
+          curl -fsSL "\$RELEASE_URL/tuna-sysext-gpg.pgp" >> /etc/systemd/import-pubring.pgp
+          curl -fsSL "\$RELEASE_URL/sysupdate.tuna-desktop.component" -o /etc/sysupdate.tuna-desktop.component
+          curl -fsSL "\$RELEASE_URL/50-tuna-desktop.transfer" -o /etc/sysupdate.tuna-desktop.d/50-tuna-desktop.transfer
+
+          /usr/lib/systemd/systemd-sysupdate --component=tuna-desktop update
+          systemctl enable --now systemd-sysext.service
+          systemd-sysext --image-policy=root=signed refresh
+          systemd-sysext status
+          bootc status
+          ls -la /usr/share/wayland-sessions/
+          systemctl reboot
+        EOF
+
+        for i in $(seq 1 30); do
+          kill -0 "$(cat /work/target.pid)" 2>/dev/null || break
+          sleep 2
+        done
+        kill -9 "$(cat /work/target.pid)" 2>/dev/null || true
+        rm -f /work/target.pid
+
+        log "Phase B.4: Cold boot into Tuna Desktop session"
+        start_target_vm
+        wait_ssh_target
+
+        $SSH_T "bash -euo pipefail" <<'EOF'
+          for i in $(seq 1 60); do
+            if pgrep -x tuna-compositor >/dev/null 2>&1 && [ -S /run/user/1000/wayland-0 ]; then
+              echo "tuna-compositor running after ~$((i*2))s"
+              break
+            fi
+            sleep 2
+          done
+
+          echo "=== systemd-sysext status ==="
+          systemd-sysext status || true
+          echo "=== bootc status ==="
+          bootc status || true
+          echo "=== bluefin processes ==="
+          ps -u bluefin -o pid,comm,args || true
+          if ! pgrep -x tuna-compositor >/dev/null 2>&1; then
+            echo "ERROR: tuna-compositor did not start!" >&2
+            journalctl -b --no-pager -n 120 >&2 || true
+            exit 1
+          fi
+
+          # Give the shell a few seconds to settle on the desktop
+          sleep 8
+
+          cat > /tmp/demo.sh <<'DEMO'
+        #!/bin/bash
+        clear
+        printf '\033[1;36mbluefin@dakota\033[0m:\033[1;34m~\033[0m$ systemd-sysext status\n'
+        systemd-sysext status
+        printf '\n\033[1;36mbluefin@dakota\033[0m:\033[1;34m~\033[0m$ bootc status\n'
+        sudo bootc status
+        printf '\n\033[1;36mbluefin@dakota\033[0m:\033[1;34m~\033[0m$ '
+        exec sleep 600
+        DEMO
+          chmod 0755 /tmp/demo.sh
+
+          su - bluefin -c '
+            export XDG_RUNTIME_DIR=/run/user/1000
+            export WAYLAND_DISPLAY=wayland-0
+            export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+            export XDG_DATA_DIRS=/usr/share/tuna-desktop:/usr/local/share:/usr/share
+            nohup /usr/bin/ghostty \
+              --window-width=105 \
+              --window-height=30 \
+              -e /tmp/demo.sh >/tmp/ghostty.log 2>&1 &
+          '
+          sleep 8
+          ps -u bluefin -o pid,comm || true
+          cat /tmp/ghostty.log || true
+        EOF
+
+        log "Phase B.5: Capture QEMU screendump and encode PNG"
+        python3 - <<'PY'
+        import base64, socket, struct, time, zlib
+
+        def mon(cmd):
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.connect("/work/qemu.mon")
+            time.sleep(0.2)
+            try:
+                s.recv(4096)
+            except OSError:
+                pass
+            s.sendall((cmd + "\n").encode())
+            time.sleep(0.8)
+            s.close()
+
+        mon("sendkey shift_l")
+        time.sleep(1.5)
+        mon("screendump /work/shot.ppm")
+        time.sleep(1.5)
+
+        data = open("/work/shot.ppm", "rb").read()
+        # Parse binary PPM (P6)
+        idx = 0
+        tokens = []
+        while len(tokens) < 4:
+            if data[idx:idx+1].isspace():
+                idx += 1
+                continue
+            if data[idx:idx+1] == b"#":
+                idx = data.index(b"\n", idx) + 1
+                continue
+            end = idx
+            while end < len(data) and not data[end:end+1].isspace():
+                end += 1
+            tokens.append(data[idx:end].decode())
+            idx = end
+        assert tokens[0] == "P6" and tokens[3] == "255", f"Unexpected PPM header: {tokens}"
+        w, h = int(tokens[1]), int(tokens[2])
+        # Skip single whitespace byte after maxval
+        rgb = data[idx+1:]
+        assert len(rgb) == w * h * 3, f"RGB length mismatch: {len(rgb)} vs {w*h*3}"
+
+        raw = b"".join(b"\x00" + rgb[y*w*3:(y+1)*w*3] for y in range(h))
+        def chunk(ctype, body):
+            return struct.pack(">I", len(body)) + ctype + body + struct.pack(">I", zlib.crc32(ctype + body) & 0xFFFFFFFF)
+        ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+        png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+        open("/work/screenshot-tuna-dakota.png", "wb").write(png)
+        print(f"Captured {w}x{h} PNG ({len(png)} bytes)")
+        print("---BEGIN-SCREENSHOT-PNG-B64---")
+        b64 = base64.b64encode(png).decode("ascii")
+        for i in range(0, len(b64), 76):
+            print(b64[i:i+76])
+        print("---END-SCREENSHOT-PNG-B64---")
+        PY
