@@ -1,0 +1,117 @@
+From: Dakota Tuna Sysext <castrojo@users.noreply.github.com>
+Subject: [PATCH] extension-ports: launch command menu via systemd-run and route Settings/About/Extensions
+
+tuna-ext-command-menu runs inside the extension supervisor's stripped
+environment (no XDG_CURRENT_DESKTOP, WAYLAND_DISPLAY, DISPLAY, or
+XDG_SESSION_TYPE) and tight rlimits. Launching commands via
+`systemd-run --user` restores the full graphical session environment.
+
+Also route Dakota's stock Custom Command Menu entries for
+`gnome-control-center` (and `gnome-control-center system about`) to
+`tuna-settings` when running under Runa, and route GNOME Extension
+Manager to `tuna-extensions`.
+
+---
+ crates/extension-ports/src/command.rs | 74 +++++++++++++++++++++++++--
+ 1 file changed, 71 insertions(+), 3 deletions(-)
+
+diff --git a/crates/extension-ports/src/command.rs b/crates/extension-ports/src/command.rs
+index 0000000..1111111 100644
+--- a/crates/extension-ports/src/command.rs
++++ b/crates/extension-ports/src/command.rs
+@@ -1,6 +1,7 @@
+ //! Running helper programs from an extension: a timeout, bounded
+ //! output, and no inherited standard input.
+ 
++use std::borrow::Cow;
+ use std::io::Read;
+ use std::process::{Command, Stdio};
+ use std::time::{Duration, Instant};
+@@ -52,14 +53,57 @@ pub fn run(program: &str, args: &[&str], timeout: Duration) -> Option<Output> {
+ 
+ /// Start `bash -c command` detached (a menu's command), with no
+ /// standard input.
++///
++/// Commands from `tuna-ext-command-menu` run inside the extension
++/// supervisor's stripped environment (no `XDG_CURRENT_DESKTOP`,
++/// `WAYLAND_DISPLAY`, or `DISPLAY`). Launching via `systemd-run --user`
++/// runs them inside the real user session with its full environment and
++/// normal resource limits, and routes Dakota's Settings/About/Extensions
++/// entries to their Tuna equivalents.
++fn translate_for_tuna(command: &str) -> Cow<'_, str> {
++    let trimmed = command.trim();
++    if trimmed.contains([';', '|', '\n', '`', '$']) || trimmed.contains("&&") {
++        return Cow::Borrowed(command);
++    }
++    if trimmed == "gnome-control-center" {
++        return Cow::Owned(
++            "if [[ \":${XDG_CURRENT_DESKTOP:-}:\" == *:Runa:* ]] && command -v tuna-settings >/dev/null 2>&1; then exec tuna-settings; else exec gnome-control-center; fi"
++                .to_owned(),
++        );
++    }
++    if let Some(rest) = trimmed.strip_prefix("gnome-control-center ") {
++        return Cow::Owned(format!(
++            "if [[ \":${{XDG_CURRENT_DESKTOP:-}}:\" == *:Runa:* ]] && command -v tuna-settings >/dev/null 2>&1; then exec tuna-settings {rest}; else exec gnome-control-center {rest}; fi"
++        ));
++    }
++    for prefix in [
++        "/usr/bin/flatpak run com.mattjakeman.ExtensionManager",
++        "flatpak run com.mattjakeman.ExtensionManager",
++    ] {
++        if trimmed == prefix || trimmed.starts_with(&format!("{prefix} ")) {
++            return Cow::Owned(format!(
++                "if command -v tuna-extensions >/dev/null 2>&1; then exec tuna-extensions; else exec {trimmed}; fi"
++            ));
++        }
++    }
++    Cow::Borrowed(command)
++}
++
+ pub fn spawn_shell(command: &str) -> std::io::Result<()> {
+-    let mut child = Command::new("/usr/bin/env")
+-        .args(["bash", "-c", command])
++    let effective = translate_for_tuna(command);
++    let mut child = Command::new("systemd-run")
++        .args(["--user", "--collect", "--quiet", "--", "/usr/bin/env", "bash", "-c", &effective])
+         .stdin(Stdio::null())
+-        .spawn()?;
++        .spawn()
++        .or_else(|_| {
++            Command::new("/usr/bin/env")
++                .args(["bash", "-c", &effective])
++                .stdin(Stdio::null())
++                .spawn()
++        })?;
+     // Reap it in the background so it never lingers as a zombie.
+     std::thread::spawn(move || {
+         let _ = child.wait();
+@@ -76,4 +120,28 @@ mod tests {
+         assert!(run("sleep", &["5"], Duration::from_millis(100)).is_none());
+         assert!(run("/nonexistent/program", &[], Duration::from_secs(1)).is_none());
+     }
++
++    #[test]
++    fn translates_dakota_settings_about_and_extensions() {
++        let settings = translate_for_tuna("gnome-control-center");
++        assert!(settings.contains("exec tuna-settings;"));
++        assert!(settings.contains("exec gnome-control-center;"));
++
++        let about = translate_for_tuna("gnome-control-center system about");
++        assert!(about.contains("exec tuna-settings system about;"));
++        assert!(about.contains("exec gnome-control-center system about;"));
++
++        let ext = translate_for_tuna("/usr/bin/flatpak run com.mattjakeman.ExtensionManager");
++        assert!(ext.contains("exec tuna-extensions;"));
++
++        assert_eq!(
++            translate_for_tuna("xdg-terminal-exec"),
++            "xdg-terminal-exec"
++        );
++        assert_eq!(
++            translate_for_tuna("gnome-control-center && echo done"),
++            "gnome-control-center && echo done"
++        );
++    }
+ }
+-- 
+2.47.0

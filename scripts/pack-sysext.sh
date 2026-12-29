@@ -36,6 +36,10 @@ for forbidden in "$STAGE_DIR/usr/sbin" "$STAGE_DIR/etc" "$STAGE_DIR/usr/lib/os-r
   fi
 done
 
+# BuildStream 2 CAS only tracks the executable bit; container umask can leave
+# group/world-writable files (which makes systemd --user log warnings).
+chmod -R go-w "$STAGE_DIR"
+
 mkdir -p "$OUT_DIR"
 rm -f "$OUT_RAW" "${OUT_RAW}.zst" "$OUT_ROOTFS"
 

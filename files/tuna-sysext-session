@@ -1,8 +1,18 @@
 #!/bin/sh
-# Launch Tuna Desktop with its private GSettings schema directory on XDG_DATA_DIRS
-# so the sysext never shadows Dakota's /usr/share/glib-2.0/schemas/gschemas.compiled.
-case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
-  *:/usr/share/tuna-desktop:*) ;;
-  *) export XDG_DATA_DIRS="/usr/share/tuna-desktop:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
-esac
+# Launch Tuna Desktop with its private GSettings schema directory and
+# session-scoped desktop entry overrides on XDG_DATA_DIRS so the sysext
+# never shadows Dakota's host schemas or GNOME desktop entries.
+prepend_data_dir() {
+  case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
+    *:"$1":*) ;;
+    *) XDG_DATA_DIRS="$1:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+  esac
+}
+
+prepend_data_dir /usr/share/tuna-desktop
+prepend_data_dir /usr/share/tuna-desktop/session-overrides
+if [ "${TUNA_SHELL_BIN:-}" = "runa-tuna" ]; then
+  prepend_data_dir /usr/share/tuna-desktop/runa-overrides
+fi
+export XDG_DATA_DIRS
 exec /usr/bin/tuna-session "$@"

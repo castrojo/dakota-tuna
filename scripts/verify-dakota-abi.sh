@@ -70,8 +70,8 @@ for bin in tuna-compositor tuna-session tuna-shell-gtk tuna-greeter tuna-identit
     exit 1
   fi
 done
-# runa-tuna and tuna-settings do not implement --version; ldd already verified them.
-for bin in runa-tuna tuna-settings; do
+# runa-tuna, tuna-settings, and xprop do not implement --version; ldd already verified them.
+for bin in runa-tuna tuna-settings xprop; do
   if [ -x "$STAGE_DIR/usr/bin/$bin" ]; then
     echo "OK: $bin present and executable"
   else

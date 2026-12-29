@@ -20,6 +20,7 @@ build-depends:
 - freedesktop-sdk.bst:components/libseat.bst
 - tuna/tuna-desktop.bst
 - tuna/runa.bst
+- tuna/xprop.bst
 
 variables:
   (@): include/sysext-variables.yml
@@ -55,7 +56,7 @@ config:
     for bin in \
       tuna-compositor tuna-session tuna-shell-gtk tuna-ibus-bridge \
       tuna-wallpaper-svg tuna-x11-frames tuna-greeter tuna-identityd \
-      runa-tuna tuna-settings
+      runa-tuna tuna-settings xprop
     do
       install -Dm0755 "/usr/bin/$bin" "$usr/bin/$bin"
     done
@@ -163,6 +164,38 @@ config:
         install -Dm0644 "/usr/share/applications/$app" "$usr/share/applications/$app"
       fi
     done
+
+    # Session-scoped desktop entry overrides (never touch host /usr/share/applications)
+    mkdir -p \
+      "$usr/share/tuna-desktop/session-overrides/applications" \
+      "$usr/share/tuna-desktop/runa-overrides/applications"
+    cat >"$usr/share/tuna-desktop/session-overrides/applications/com.mattjakeman.ExtensionManager.desktop" <<'EOF'
+    [Desktop Entry]
+    Type=Application
+    Name=Extension Manager
+    NoDisplay=true
+    Hidden=true
+    EOF
+    cat >"$usr/share/tuna-desktop/runa-overrides/applications/org.gnome.Settings.desktop" <<'EOF'
+    [Desktop Entry]
+    Type=Application
+    Name=Settings
+    NoDisplay=true
+    Hidden=true
+    EOF
+    cat >"$usr/share/tuna-desktop/runa-overrides/applications/gnome-about-panel.desktop" <<'EOF'
+    [Desktop Entry]
+    Type=Application
+    Name=About
+    Comment=View information about your system
+    Exec=tuna-settings system about
+    Icon=org.gnome.Settings-about-symbolic
+    Terminal=false
+    Categories=Settings;System;
+    Keywords=about;system;hardware;os;version;device;
+    OnlyShowIn=Runa;Tuna;GNOME;
+    StartupNotify=true
+    EOF
 
     # Optional IBus dictation component
     if [ -f /usr/share/ibus/component/tuna-dictation.xml ]; then
