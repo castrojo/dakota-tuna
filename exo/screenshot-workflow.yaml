@@ -115,11 +115,11 @@ spec:
         $SSH true
         log "Outer VM SSH up after ~$((i*3))s"
 
-        log "Phase A.3: Install Dakota via bootc install to-disk onto /dev/vdb"
+        log "Phase A.3: Install published re-chunked Dakota via bootc install to-disk onto /dev/vdb"
         $SSH "bash -euo pipefail" <<EOF
-          # Match projectbluefin/dakota/Justfile's exact bootc install to-disk invocation.
-          podman pull --tls-verify=false ${IMG}
-          podman tag ${IMG} ghcr.io/projectbluefin/dakota:testing
+          # Use the published re-chunked GHCR image: raw BuildStream OCI layers
+          # omit the tar end-of-archive marker required by composefs splitstream.
+          podman pull ghcr.io/projectbluefin/dakota:testing
           df -h / /tmp /var/tmp
           podman run --rm --privileged --pid=host \
             -e TMPDIR=/var/tmp \
