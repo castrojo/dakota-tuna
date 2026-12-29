@@ -35,10 +35,12 @@ jobs:
             systemd-repart \
             zstd
 
-      - name: Lint shell scripts
+      - name: Lint shell scripts and source updater
         run: |
           bash -n scripts/*.sh
           shellcheck scripts/*.sh
+          python3 -m py_compile scripts/update-sources.py
+          python3 scripts/update-sources.py --check-pins
 
       - name: Verify public keys
         run: |

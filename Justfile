@@ -5,10 +5,12 @@ version := `tr -d '[:space:]' < VERSION`
 default:
     @just --list
 
-# Static shell syntax & shellcheck validation (safe on localhost)
+# Static shell & Python validation (safe on localhost)
 lint:
     bash -n scripts/*.sh
     if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh; fi
+    python3 -m py_compile scripts/update-sources.py
+    python3 scripts/update-sources.py --check-pins
 
 # Submit build, Dakota ABI verification, signing & publish workflow to exo
 exo-build ref="main" publish="true":
