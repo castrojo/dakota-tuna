@@ -115,13 +115,15 @@ spec:
           EOF
           sed 's/^/    /' /etc/buildstream/remote-execution.conf >> "$BST_CONF"
 
-          echo "=== Building sysext/tuna-desktop.bst via BuildGrid RE ==="
+          echo "=== Building sysext/tuna-desktop.bst and sysext/pack-tools.bst via BuildGrid RE ==="
           bash /etc/buildstream/bst-build.sh --config "$BST_CONF" --no-interactive --error-lines 2000 \
-            build sysext/tuna-desktop.bst
+            build sysext/tuna-desktop.bst sysext/pack-tools.bst
 
-          echo "=== Checking out sysext/tuna-desktop.bst ==="
+          echo "=== Checking out sysext/tuna-desktop.bst and sysext/pack-tools.bst ==="
           bst --config "$BST_CONF" --no-interactive artifact checkout \
             --no-integrate --deps none --directory /work/stage sysext/tuna-desktop.bst
+          bst --config "$BST_CONF" --no-interactive artifact checkout \
+            --no-integrate --directory /work/tools sysext/pack-tools.bst
           ls -la /work/stage/usr/bin /work/stage/usr/lib/extension-release.d
         env:
         - name: GRPC_ENABLE_FORK_SUPPORT
@@ -168,16 +170,15 @@ spec:
 
       - name: pack-sign-publish
         dependencies: [verify-dakota-abi]
-        image: ubuntu:26.04
+        image: 192.168.1.248:5000/dakota:testing
         command: [bash, -c]
         args:
         - |
           set -euo pipefail
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends \
-            ca-certificates cryptsetup-bin curl erofs-utils fdisk gnupg jq \
-            openssl python3 skopeo systemd systemd-container systemd-repart zstd >/dev/null
+          # Use Freedesktop SDK 26.08 erofs-utils + gnupg checked out by bst-build
+          # alongside Dakota's native systemd 262.2, veritysetup, openssl, sfdisk, skopeo.
+          export PATH="/work/tools/usr/bin:$PATH"
+          export LD_LIBRARY_PATH="/work/tools/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
           cd /work/repo
           VERSION="$(tr -d '[:space:]' < VERSION)"
