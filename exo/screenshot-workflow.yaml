@@ -129,11 +129,12 @@ spec:
             --security-opt label=type:unconfined_t \
             ghcr.io/projectbluefin/dakota:testing \
             bootc install to-disk \
-              --filesystem xfs \
+              --filesystem btrfs \
               --wipe \
               --composefs-backend \
               --bootloader systemd \
               --karg systemd.firstboot=no \
+              --karg console=ttyS0,115200 \
               /dev/vdb
 
           partprobe /dev/vdb || true
@@ -150,9 +151,11 @@ spec:
           etcs=(/mnt/target/state/deploy/*/etc /mnt/target/@/state/deploy/*/etc)
           echo "Found deployment /etc dirs: \${etcs[*]}"
           for etc in "\${etcs[@]}"; do
-            # Enable sshd + root authorized_keys for Phase B orchestration
-            mkdir -p "\$etc/systemd/system/multi-user.target.wants"
+            # Enable sshd + host key + root key auth for Phase B orchestration
+            mkdir -p "\$etc/systemd/system/multi-user.target.wants" "\$etc/ssh/sshd_config.d"
             ln -sf /usr/lib/systemd/system/sshd.service "\$etc/systemd/system/multi-user.target.wants/sshd.service"
+            ssh-keygen -q -t ed25519 -f "\$etc/ssh/ssh_host_ed25519_key" -N ""
+            printf 'PermitRootLogin prohibit-password\n' > "\$etc/ssh/sshd_config.d/90-screenshot.conf"
 
             # GDM autologin as bluefin
             mkdir -p "\$etc/gdm"
@@ -182,14 +185,16 @@ spec:
             ln -sf /dev/null "\$etc/systemd/user/gnome-initial-setup-first-login.service"
           done
 
-          # Seed root SSH key into /var/roothome/.ssh (shared across deployments)
-          var_root="/mnt/target"
-          [ -d /mnt/target/state/deploy ] && var_root="/mnt/target"
-          [ -d /mnt/target/@/state/deploy ] && var_root="/mnt/target/@"
-          mkdir -p "\$var_root/var/roothome/.ssh"
-          cp /var/roothome/.ssh/authorized_keys "\$var_root/var/roothome/.ssh/authorized_keys"
-          chmod 700 "\$var_root/var/roothome/.ssh"
-          chmod 600 "\$var_root/var/roothome/.ssh/authorized_keys"
+          # Seed root SSH key into the deployment's real /var (state/os/default/var)
+          for var_dir in /mnt/target/state/os/default/var /mnt/target/@/state/os/default/var; do
+            if [ -d "\$var_dir" ]; then
+              mkdir -p "\$var_dir/roothome/.ssh"
+              cp /var/roothome/.ssh/authorized_keys "\$var_dir/roothome/.ssh/authorized_keys"
+              chmod 700 "\$var_dir/roothome/.ssh"
+              chmod 600 "\$var_dir/roothome/.ssh/authorized_keys"
+              echo "Seeded root authorized_keys in \$var_dir/roothome/.ssh"
+            fi
+          done
 
           sync
           umount /mnt/target
