@@ -23,9 +23,6 @@ spec:
     priorityClassName: bst-build
     nodeSelector:
       lab.projectbluefin.io/role: compute
-    volumeMounts:
-    - name: work
-      mountPath: /work
     volumes:
     - name: work
       ephemeral:
@@ -59,6 +56,9 @@ spec:
         secretName: dakota-tuna-signing
         optional: true
     containerSet:
+      volumeMounts:
+      - name: work
+        mountPath: /work
       containers:
       - name: bst-build
         image: 192.168.1.248:5000/bst2:0c55dc9e3e033343bd466988a769f4567dbd5399
