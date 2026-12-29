@@ -118,12 +118,14 @@ spec:
         log "Phase A.3: Install Dakota via bootc install to-disk onto /dev/vdb"
         $SSH "bash -euo pipefail" <<EOF
           # Note: use the real exo Zot image inside the VM (reaches LAN via user-mode NAT)
-          podman run --rm --privileged --pid=host -v /dev:/dev \
+          podman pull --tls-verify=false ${IMG}
+          podman run --rm --privileged --pid=host \
+            -v /dev:/dev \
+            -v /var/lib/containers:/var/lib/containers \
             --security-opt label=type:unconfined_t \
-            --tls-verify=false \
             ${IMG} \
             bootc install to-disk --composefs-backend \
-              --target-imgref=ostree-unverified-registry:ghcr.io/projectbluefin/dakota:testing \
+              --target-imgref=ghcr.io/projectbluefin/dakota:testing \
               --wipe /dev/vdb
 
           partprobe /dev/vdb || true
