@@ -1,0 +1,9 @@
+build/
+dist/
+.bst/
+*.key
+*.pem
+*.p12
+*.asc
+*.secret
+tmp/

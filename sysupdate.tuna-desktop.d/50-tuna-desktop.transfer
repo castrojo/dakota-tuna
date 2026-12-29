@@ -1,0 +1,14 @@
+[Transfer]
+Verify=yes
+
+[Source]
+Type=url-file
+Path=https://github.com/castrojo/dakota-tuna/releases/latest/download/
+MatchPattern=tuna-desktop-@v-%a.raw.zst
+
+[Target]
+Type=regular-file
+Path=/var/lib/extensions/tuna-desktop.raw.v
+MatchPattern=tuna-desktop_@v.raw
+Mode=0644
+InstancesMax=2

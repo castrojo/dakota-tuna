@@ -1,0 +1,4 @@
+[Component]
+Description=Tuna Desktop Wayland shell and compositor for Project Bluefin Dakota
+Documentation=https://github.com/castrojo/dakota-tuna
+Enabled=true

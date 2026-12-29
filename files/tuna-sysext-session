@@ -1,0 +1,8 @@
+#!/bin/sh
+# Launch Tuna Desktop with its private GSettings schema directory on XDG_DATA_DIRS
+# so the sysext never shadows Dakota's /usr/share/glib-2.0/schemas/gschemas.compiled.
+case ":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:" in
+  *:/usr/share/tuna-desktop:*) ;;
+  *) export XDG_DATA_DIRS="/usr/share/tuna-desktop:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+esac
+exec /usr/bin/tuna-session "$@"

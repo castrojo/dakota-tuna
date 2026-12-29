@@ -1,0 +1,115 @@
+# dakota-tuna
+
+Signed `systemd-sysext` (EROFS + `dm-verity` DDI) of [Tuna Desktop](https://tuna-os.github.io/tuna-desktop/) for [Project Bluefin Dakota](https://github.com/projectbluefin/dakota) (`x86-64`).
+
+Drop it onto an existing Dakota system to select **Tuna Desktop** (Runa shell with automatic GTK4 fallback) or **Tuna Desktop (GTK fallback)** right from GDM — without replacing GNOME, touching `/etc`, or rebasing your OS image.
+
+> **Status:** Tuna Desktop is beta software (`v1.0.0-beta.4+main`). GNOME Shell extensions do not run under Tuna Desktop, and hardware/GPU acceleration is still actively maturing upstream. See [tuna-os/tuna-desktop](https://github.com/tuna-os/tuna-desktop) for upstream status.
+
+## Install on Dakota (Recommended: `systemd-sysupdate` + `dm-verity`)
+
+`systemd-sysupdate` downloads and verifies `SHA256SUMS.gpg` against `/etc/systemd/import-pubring.pgp`, then stages versioned `.raw` DDIs into `/var/lib/extensions/tuna-desktop.raw.v/` (per `systemd.v(7)`). Installing `tuna-sysext-verity.crt` into `/etc/verity.d/` enables `dm-verity` signature enforcement (`--image-policy=root=signed`).
+
+```bash
+RELEASE_URL="https://github.com/castrojo/dakota-tuna/releases/latest/download"
+
+sudo install -d /etc/verity.d /etc/sysupdate.tuna-desktop.d /etc/systemd
+
+# Install dm-verity certificate
+curl -fsSL "$RELEASE_URL/tuna-sysext-verity.crt" | sudo tee /etc/verity.d/tuna-sysext-verity.crt >/dev/null
+
+# Add OpenPGP metadata key WITHOUT clobbering existing sysext keys
+# (safe alongside dakota-sysext-kanidm or developer-experience)
+curl -fsSL "$RELEASE_URL/tuna-sysext-gpg.pgp" | sudo tee -a /etc/systemd/import-pubring.pgp >/dev/null
+
+# Install systemd-sysupdate component and transfer definitions
+curl -fsSL "$RELEASE_URL/sysupdate.tuna-desktop.component" | sudo tee /etc/sysupdate.tuna-desktop.component >/dev/null
+curl -fsSL "$RELEASE_URL/50-tuna-desktop.transfer" | sudo tee /etc/sysupdate.tuna-desktop.d/50-tuna-desktop.transfer >/dev/null
+
+# Download, enable systemd-sysext, and merge
+sudo /usr/lib/systemd/systemd-sysupdate --component=tuna-desktop update
+sudo systemctl enable --now systemd-sysext.service
+sudo systemd-sysext --image-policy=root=signed refresh
+```
+
+Then:
+1. Log out to the GDM login screen.
+2. Click your user, click the **gear icon** in the bottom-right corner.
+3. Choose **Tuna Desktop** (Runa shell with automatic GTK4 fallback) or **Tuna Desktop (GTK fallback)**.
+4. Sign in.
+
+To switch back to GNOME, log out and select **GNOME** from the same gear menu.
+
+## Quick One-Shot Alternative (`importctl pull-raw`)
+
+For a quick one-off pull without configuring `systemd-sysupdate` (you will not get automatic versioned `.raw.v/` updates or rollback):
+
+```bash
+sudo importctl pull-raw --class=sysext --verify=no \
+  https://github.com/castrojo/dakota-tuna/releases/latest/download/tuna-desktop-x86-64.raw.zst \
+  tuna-desktop
+sudo systemctl enable --now systemd-sysext.service
+sudo systemd-sysext --image-policy=root=signed refresh
+```
+
+*(Install `tuna-sysext-verity.crt` into `/etc/verity.d/` first if using `--image-policy=root=signed`.)*
+
+## Update & Rollback
+
+```bash
+sudo /usr/lib/systemd/systemd-sysupdate --component=tuna-desktop update
+sudo systemd-sysext --image-policy=root=signed refresh
+```
+
+`InstancesMax=2` keeps the previous `.raw` DDI inside `/var/lib/extensions/tuna-desktop.raw.v/`. To roll back, delete the newer `.raw` file from that directory and run:
+
+```bash
+sudo systemd-sysext --image-policy=root=signed refresh
+```
+
+## Uninstall
+
+Log into **GNOME** first, then:
+
+```bash
+sudo systemd-sysext unmerge
+sudo rm -rf /var/lib/extensions/tuna-desktop.raw.v \
+  /etc/sysupdate.tuna-desktop.component \
+  /etc/sysupdate.tuna-desktop.d \
+  /etc/verity.d/tuna-sysext-verity.crt
+sudo systemd-sysext refresh
+```
+
+## Verify Signatures & Provenance
+
+On GitHub Actions releases, `SHA256SUMS` and `.raw.zst` assets are also signed with Cosign keyless and attested with SLSA provenance:
+
+```bash
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/castrojo/dakota-tuna/\.github/workflows/release\.yml@refs/(tags/v.+|heads/main)$' \
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
+  SHA256SUMS
+gh attestation verify SHA256SUMS --repo castrojo/dakota-tuna
+```
+
+## Architecture & Compatibility Notes
+
+- **Zero `/usr` collisions with Dakota:**
+  - Built with BuildStream 2 against Dakota's exact `freedesktop-sdk-26.08.6` and `gnome-51` junctions and cache keys.
+  - GSettings schemas live under `/usr/share/tuna-desktop/glib-2.0/schemas/` (loaded via `/usr/libexec/tuna-sysext-session` and `/usr/lib/environment.d/60-tuna-desktop.conf`) so Dakota's `/usr/share/glib-2.0/schemas/gschemas.compiled` is never shadowed.
+  - PAM lock-screen files live in `/usr/lib/pam.d/` — no `/etc` files or `systemd-confext` required.
+  - Bundles `libseat.so.1` (not shipped on stock Dakota), following Dakota's `elements/sysext/gaming.bst` pattern.
+  - Never creates `/usr/sbin` (Dakota symlinks `/usr/sbin -> bin`).
+- **`bootc` overlayfs stacking limit (`bootc-filesystem(7)`):**
+  - Linux limits overlayfs stacking depth to `FILESYSTEM_MAX_STACK_DEPTH = 2`. Do not combine `systemd-sysext` with `bootc usr-overlay` at the same time.
+- **Compatibility with Dakota's `sysext-test` branch:**
+  - Default standalone builds emit `ID=_any` so the image merges cleanly on both stock Dakota (`:stable`/`:testing`, which currently omits `SYSEXT_LEVEL` in `/usr/lib/os-release`) and `dakota:sysext-test` (`SYSEXT_LEVEL=26.08`).
+  - Pass `-o sysext_catalog_mode true` to BuildStream to emit strict `ID=bluefin-dakota` + `SYSEXT_LEVEL=26.08` matching `projectbluefin/dakota`'s `include/sysext-release.yml` and `docs/sysext-catalog.md`.
+- **Expected `dm-verity` kernel log message:**
+  - Per Dakota's `docs/sysext-catalog.md`, mounting a third-party signed sysext logs `device-mapper: reload ioctl ... failed: Required key not available` and `verity: Root hash verification failed (-ENOKEY)`. The kernel declines the key because it only trusts the Secure Boot key; `systemd-sysext` then verifies the signature against `/etc/verity.d/` and mounts the verified image.
+
+## Build & Release
+
+- **Exo cluster (fast path):** `just exo-build` submits [`exo/build-workflow.yaml`](exo/build-workflow.yaml) to BuildGrid RE, verifies ABI inside `dakota:testing`, packs & signs the EROFS + dm-verity DDI, pushes `192.168.1.248:5000/dakota-tuna`, and publishes the GitHub Release.
+- **GitHub Actions (automatic):** Push a `v*` tag or dispatch [`.github/workflows/release.yml`](.github/workflows/release.yml).
+- **Local static lint only:** `just lint` (never run builds or `test-repart` on a developer workstation).
