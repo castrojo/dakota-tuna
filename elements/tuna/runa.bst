@@ -22,11 +22,11 @@ kind: manual
 sources:
 - kind: git_repo
   url: github:tuna-os/tuna-desktop.git
-  ref: 895f17093f67e60a97aaafbf858f43bc83585748
+  ref: 4980410617cd9e55869d402cbf23798f2831e9bc
 - kind: git_repo
   url: github:hanthor/rune-adwaita.git
   directory: runa/.deps/rune-adwaita
-  ref: 015cc36d5ed11d16c336702ed4af4ae822161cf6
+  ref: 9238e4bee77e56d57ba2fa52eaf2b8c235010a38
 - kind: git_repo
   url: github:anomalyco/rune.git
   directory: runa/.deps/rune

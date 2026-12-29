@@ -26,7 +26,7 @@ variables:
   (@): include/sysext-variables.yml
   strip-binaries: ''
   extension: tuna-desktop
-  extension-version: '2026.12.29'
+  extension-version: '2026.12.29.1'
   sysext-id-field: '_any'
   (?):
   - sysext_catalog_mode:
