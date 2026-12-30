@@ -70,10 +70,6 @@ lint:
     python3 -m py_compile scripts/update-sources.py
     python3 scripts/update-sources.py --check-pins
 
-# Submit build, Dakota ABI verification, signing & publish workflow to exo
-exo-build ref="main" publish="true":
-    argo submit -n argo exo/build-workflow.yaml -p ref="{{ref}}" -p publish-github-release="{{publish}}" --watch
-
 # Pack staged rootfs into a signed or unsigned EROFS + dm-verity sysext DDI
 package key="" cert="":
     VERITY_SIGNING_KEY="{{key}}" VERITY_SIGNING_CERT="{{cert}}" ./scripts/pack-sysext.sh
