@@ -5,6 +5,64 @@ version := `tr -d '[:space:]' < VERSION`
 default:
     @just --list
 
+# Install and enable the signed Tuna Desktop sysext on Dakota
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    sudo install -d /etc/verity.d /etc/sysupdate.tuna-desktop.d /etc/systemd
+
+    # Install dm-verity certificate
+    sudo install -m 0644 keys/tuna-sysext-verity.crt /etc/verity.d/tuna-sysext-verity.crt
+
+    # Append OpenPGP metadata key idempotently without clobbering existing sysext keys
+    if [ -f /etc/systemd/import-pubring.gpg ] && [ ! -f /etc/systemd/import-pubring.pgp ]; then
+      KEYRING=/etc/systemd/import-pubring.gpg
+    else
+      KEYRING=/etc/systemd/import-pubring.pgp
+    fi
+    FPR="$(gpg --show-keys --with-colons keys/tuna-sysext-gpg.pgp | awk -F: '/^fpr:/{print $10; exit}')"
+    if [ -s "$KEYRING" ] && gpg --show-keys --with-colons "$KEYRING" 2>/dev/null | grep -qxF "fpr:::::::::${FPR}:"; then
+      echo "OpenPGP key ${FPR} already present in ${KEYRING}."
+    else
+      sudo tee -a "$KEYRING" < keys/tuna-sysext-gpg.pgp >/dev/null
+      echo "Added OpenPGP key ${FPR} to ${KEYRING}."
+    fi
+
+    # Install systemd-sysupdate component and transfer definitions
+    sudo install -m 0644 sysupdate.tuna-desktop.component /etc/sysupdate.tuna-desktop.component
+    sudo install -m 0644 sysupdate.tuna-desktop.d/50-tuna-desktop.transfer /etc/sysupdate.tuna-desktop.d/50-tuna-desktop.transfer
+
+    # Download, verify, enable systemd-sysext, and merge
+    sudo /usr/lib/systemd/systemd-sysupdate --component=tuna-desktop update
+    sudo systemctl enable --now systemd-sysext.service
+    sudo systemd-sysext --image-policy=root=signed refresh
+
+    echo ""
+    echo "Tuna Desktop sysext installed and active."
+    echo "1. Log out to the GDM login screen."
+    echo "2. Click your user, then click the gear icon in the bottom-right corner."
+    echo "3. Choose 'Tuna Desktop' (or 'Tuna Desktop (GTK fallback)') and sign in."
+    echo ""
+    echo "Optional: enable automatic signed updates with:"
+    echo "  sudo systemctl enable --now systemd-sysupdate-update.timer"
+
+# Remove the Tuna Desktop sysext from Dakota
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ "${XDG_CURRENT_DESKTOP:-}" == *Tuna* || "${XDG_CURRENT_DESKTOP:-}" == *Runa* ]]; then
+      echo "ERROR: Log out and sign into GNOME before uninstalling Tuna Desktop." >&2
+      exit 1
+    fi
+    sudo systemd-sysext unmerge
+    sudo rm -rf \
+      /var/lib/extensions/tuna-desktop.raw.v \
+      /etc/sysupdate.tuna-desktop.component \
+      /etc/sysupdate.tuna-desktop.d \
+      /etc/verity.d/tuna-sysext-verity.crt
+    sudo systemd-sysext refresh
+    echo "Tuna Desktop sysext removed."
+
 # Static shell & Python validation (safe on localhost)
 lint:
     bash -n scripts/*.sh

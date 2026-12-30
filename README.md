@@ -8,7 +8,27 @@ Drop it onto an existing Dakota system to select **Tuna Desktop** (Runa shell wi
 
 > **Status:** Tuna Desktop is beta software (`v1.0.0-beta.4+main`). GNOME Shell extensions do not run under Tuna Desktop, and hardware/GPU acceleration is still actively maturing upstream. See [tuna-os/tuna-desktop](https://github.com/tuna-os/tuna-desktop) for upstream status.
 
-## Install on Dakota (Recommended: `systemd-sysupdate` + `dm-verity`)
+## Quick Install
+
+```bash
+git clone https://github.com/castrojo/dakota-tuna.git
+cd dakota-tuna
+just install
+```
+
+`just install` handles everything automatically:
+- Installs `tuna-sysext-verity.crt` into `/etc/verity.d/` and idempotently appends the OpenPGP key to `/etc/systemd/import-pubring.pgp` (or `.gpg` on `sysext-test` hosts) without clobbering other sysext keys.
+- Configures `systemd-sysupdate`, downloads and verifies the signed DDI, enables `systemd-sysext.service`, and merges with `--image-policy=root=signed`.
+
+Then log out to GDM, click your user, click the **gear icon**, and choose **Tuna Desktop** (or **Tuna Desktop (GTK fallback)**).
+
+To remove (log into **GNOME** first):
+
+```bash
+just uninstall
+```
+
+## Manual Install (Without Cloning)
 
 `systemd-sysupdate` downloads and verifies `SHA256SUMS.gpg` against `/etc/systemd/import-pubring.pgp` (or `/etc/systemd/import-pubring.gpg` when that already exists on the host — per `sysupdate.d(5)`, creating `.pgp` stops systemd from reading `.gpg`), then stages versioned `.raw` DDIs into `/var/lib/extensions/tuna-desktop.raw.v/` (per `systemd.v(7)`). Installing `tuna-sysext-verity.crt` into `/etc/verity.d/` enables `dm-verity` signature enforcement (`--image-policy=root=signed`).
 
