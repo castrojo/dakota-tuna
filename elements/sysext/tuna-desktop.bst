@@ -215,15 +215,13 @@ config:
       fi
     done
 
-    # extension-release metadata
+    # extension-release metadata (no IMAGE_ID/IMAGE_VERSION — those match the HOST os-release)
     cat >"$usr/lib/extension-release.d/extension-release.%{extension}" <<EOF
     ID=%{sysext-id-field}
     ARCHITECTURE=%{sysext-arch}
     SYSEXT_SCOPE=system
     SYSEXT_ID=%{extension}
     SYSEXT_VERSION_ID=%{extension-version}
-    IMAGE_ID=%{extension}
-    IMAGE_VERSION=%{extension-version}
     EXTENSION_RELOAD_MANAGER=1
     EOF
     if [ '%{sysext-id-field}' != '_any' ]; then
