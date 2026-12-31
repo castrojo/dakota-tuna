@@ -22,11 +22,11 @@ kind: manual
 sources:
 - kind: git_repo
   url: github:tuna-os/tuna-desktop.git
-  ref: 4980410617cd9e55869d402cbf23798f2831e9bc
+  ref: 11877c7a7309efaa079e07a91ecd2d1656929cf7
 - kind: git_repo
   url: github:hanthor/rune-adwaita.git
   directory: runa-sources/rune-adwaita
-  ref: 9238e4bee77e56d57ba2fa52eaf2b8c235010a38
+  ref: a34aef8e28b60156f28313b7de3963abde058afd
 - kind: git_repo
   url: github:anomalyco/rune.git
   directory: runa-sources/rune
@@ -75,6 +75,10 @@ sources:
     name: async-channel
     version: 2.5.0
     sha: 924ed96dd52d1b75e9c1a3e6275715fd320f5f9439fb5a4a11fa51f4221158d2
+  - kind: registry
+    name: async-io
+    version: 2.7.0
+    sha: a2e652d45e3db18e801f4895dee115f87caeffee0b3b991606756c2c8a950087
   - kind: registry
     name: async-trait
     version: 0.1.92
@@ -468,6 +472,10 @@ sources:
     version: 0.5.0
     sha: 2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea
   - kind: registry
+    name: hermit-abi
+    version: 0.5.3
+    sha: e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284
+  - kind: registry
     name: hex
     version: 0.4.3
     sha: 7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70
@@ -771,6 +779,10 @@ sources:
     name: png
     version: 0.18.1
     sha: 60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61
+  - kind: registry
+    name: polling
+    version: 3.12.0
+    sha: 7ef68681b8567f8908e84dbaf3e0ca8d6200671d9c4b6b791b6ced20341465bb
   - kind: registry
     name: polycool
     version: 0.4.0
@@ -1233,16 +1245,16 @@ sources:
     sha: ec8ebde2db3681e8c9980cc27822030e68752690ddfa9473e739aeb4dbde6d71
   - kind: registry
     name: zbus
-    version: 6.8.0
-    sha: 9aefdaeb64fd23280fd64bb0a13426ee68489806517c05b2702156b0c7199882
+    version: 6.11.0
+    sha: 8be2b504253f0d71dd7b6ac3c8e192b8074715b8a1ab368be6701223a8f35788
   - kind: registry
     name: zbus_macros
-    version: 6.8.0
-    sha: 1dfa059ddc1df07102fa4990cce0fa04b784ed11da0633e4ef77b0fdf088b9e8
+    version: 6.11.0
+    sha: 18e51f77d7cf7051b9b5857d3e9b96f441b6465aa7b32c50010ee87b67b9b404
   - kind: registry
     name: zbus_utils
-    version: 6.2.0
-    sha: 7b180774785a9d3ae6695dbf0d0baac91eb4facef62f7be0007d3e3965d86fc6
+    version: 6.2.1
+    sha: a7e8e49bed430910cae6500b5908ba2ed2cecdcf7a1a545a28cf0b7b31bc7434
   - kind: registry
     name: zcheapstr
     version: 1.4.0
@@ -1289,16 +1301,16 @@ sources:
     sha: 29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b
   - kind: registry
     name: zocket
-    version: 0.2.1
-    sha: 5c1011bb7a399425406a26c6f596feccb54832e0aa26faec7281561a5c514cc1
+    version: 0.3.0
+    sha: be8eafa6d56f6eb4297814ce6df32f8a08a4f48a045e6afcc64704ef7c5cb291
   - kind: registry
     name: zoter
-    version: 0.3.0
-    sha: f443372a23cd604c033c0ada0ac496fab76f72d77bc994ab6a25b71a293bb71b
+    version: 0.3.1
+    sha: b726c9307cab4f40398255f35c4fcab7388ab2a842a1833cef0c33d25c7e35b8
   - kind: registry
     name: zruntime
-    version: 0.2.5
-    sha: 48c0667dd8e1db295f4b839a567215743351653ab1668026f47bf8ebc848eb23
+    version: 0.3.1
+    sha: e2cd8a3fd6e3ebdf7f59450972a15f22d86fb97c6e6b07b574f9c7391ec20e4f
   - kind: registry
     name: zune-core
     version: 0.5.6
