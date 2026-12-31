@@ -25,11 +25,11 @@ sources:
   ref: 4980410617cd9e55869d402cbf23798f2831e9bc
 - kind: git_repo
   url: github:hanthor/rune-adwaita.git
-  directory: runa/.deps/rune-adwaita
+  directory: runa-sources/rune-adwaita
   ref: 9238e4bee77e56d57ba2fa52eaf2b8c235010a38
 - kind: git_repo
   url: github:anomalyco/rune.git
-  directory: runa/.deps/rune
+  directory: runa-sources/rune
   ref: fe9b5cfd5409a32d66958d3ecad4645197ae2c75
 - kind: cargo2
   url: crates:crates
@@ -1312,7 +1312,7 @@ build-depends:
 - freedesktop-sdk.bst:components/llvm.bst
 - freedesktop-sdk.bst:public-stacks/buildsystem-make.bst
 - freedesktop-sdk.bst:components/pkg-config.bst
-- freedesktop-sdk.bst:components/patch.bst
+- freedesktop-sdk.bst:components/git.bst
 
 depends:
 - tuna/tuna-desktop.bst
@@ -1325,15 +1325,17 @@ depends:
 config:
   build-commands:
   - |
-    # As runa/setup does with a network: the revisions have to match, and
-    # Rune gets rune-adwaita's patches, in the order of their names.
+    # tuna-desktop's own script, without a network: it checks that the
+    # revisions match, puts both checkouts in runa/.deps and patches them.
+    # Which patches the code needs changes from commit to commit.
+    runa/setup runa-sources/rune runa-sources/rune-adwaita
     cd runa
-    rune=$(sed -n 's/^rune = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
-    grep -q "anomalyco/rune\", rev = \"$rune\"" .deps/rune-adwaita/Cargo.toml
-    for patch in .deps/rune-adwaita/patches/rune-*.patch; do
-      patch -d .deps/rune -p1 < "$patch"
-    done
-    cargo build --offline --frozen --release
+    # runa/Cargo.toml asks for fat LTO in one codegen unit, and linking
+    # even one program that way runs a build runner out of memory. Thin LTO
+    # fits; one program at a time keeps the peak down.
+    export CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+    cargo build --offline --frozen --release --bin runa-tuna
+    cargo build --offline --frozen --release --bin tuna-settings
 
   install-commands:
   - |
@@ -1349,3 +1351,7 @@ config:
     echo 'OnlyShowIn=Runa;' >> "%{install-root}%{datadir}/applications/org.tunaos.Settings.desktop"
     install -Dm0644 LICENSE "%{install-root}%{datadir}/licenses/runa-tuna/LICENSE"
     install -Dm0644 $settings/NOTICE.md "%{install-root}%{datadir}/licenses/runa-tuna/NOTICE.tuna-settings.md"
+    policy=$settings/data/org.tunaos.settings.disk.policy
+    if [ -f "$policy" ]; then
+      install -Dm0644 "$policy" "%{install-root}%{datadir}/polkit-1/actions/org.tunaos.settings.disk.policy"
+    fi

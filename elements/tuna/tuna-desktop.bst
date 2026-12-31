@@ -8,10 +8,9 @@
 # agent features (tuna-os/ohio#237); the agent quota meter (tuna-desktop#1919)
 # arrives with the extension ports below.
 #
-# Ohio carries patches in patches/tuna-desktop/:
-# - 0001 replays dimming after the owned connector resumes scanout
-#   (tuna-os/ohio#191).
-# Drop it once tuna-os/tuna-desktop ships the fix.
+# Dakota carries patches in patches/tuna-desktop/:
+# - 0002 launches command menu entries via systemd-run and routes
+#   Settings/About/Extensions to their Tuna equivalents.
 
 kind: manual
 
@@ -3542,7 +3541,8 @@ config:
     done
     cargo build --offline --frozen --release \
       -p tuna-compositor -p tuna-wallpaper-svg -p tuna-shell-host -p tuna-shell-gtk \
-      -p tuna-x11-frames -p tuna-greeter -p tuna-identityd $ports $agents
+      -p tuna-x11-frames -p tuna-greeter -p tuna-identityd \
+      -p tuna-extensions-app $ports $agents
 
   install-commands:
   - |
@@ -3634,6 +3634,18 @@ config:
       install -Dm0755 target/release/tuna-extensions "%{install-root}%{bindir}/tuna-extensions"
       install -Dm0644 share/applications/org.tuna.Extensions.desktop \
         "%{install-root}%{datadir}/applications/org.tuna.Extensions.desktop"
+      if [ -f share/icons/hicolor/scalable/apps/org.tuna.Extensions.svg ]; then
+        install -Dm0644 share/icons/hicolor/scalable/apps/org.tuna.Extensions.svg \
+          "%{install-root}%{datadir}/icons/hicolor/scalable/apps/org.tuna.Extensions.svg"
+      fi
+      if [ -f share/dbus-1/services/org.tuna.Extensions.service ]; then
+        install -Dm0644 share/dbus-1/services/org.tuna.Extensions.service \
+          "%{install-root}%{datadir}/dbus-1/services/org.tuna.Extensions.service"
+      fi
+      if [ -f share/gnome-shell/search-providers/org.tuna.Extensions.search-provider.ini ]; then
+        install -Dm0644 share/gnome-shell/search-providers/org.tuna.Extensions.search-provider.ini \
+          "%{install-root}%{datadir}/gnome-shell/search-providers/org.tuna.Extensions.search-provider.ini"
+      fi
     fi
     for port in target/release/tuna-ext-*; do
       [ -x "$port" ] && [ -f "$port" ] || continue

@@ -144,7 +144,7 @@ config:
     install -Dm0644 50-tuna-session-class.conf "$usr/lib/systemd/user/localsearch-3.service.d/50-tuna-session-class.conf"
 
     # D-Bus activation services
-    for svc in org.tunaos.Identity1.service org.kde.StatusNotifierWatcher.service org.tuna.ReadAloud.service; do
+    for svc in org.tunaos.Identity1.service org.kde.StatusNotifierWatcher.service org.tuna.ReadAloud.service org.tuna.Extensions.service; do
       if [ -f "/usr/share/dbus-1/services/$svc" ]; then
         install -Dm0644 "/usr/share/dbus-1/services/$svc" "$usr/share/dbus-1/services/$svc"
       fi
@@ -164,6 +164,18 @@ config:
         install -Dm0644 "/usr/share/applications/$app" "$usr/share/applications/$app"
       fi
     done
+    if [ -f /usr/share/icons/hicolor/scalable/apps/org.tuna.Extensions.svg ]; then
+      install -Dm0644 /usr/share/icons/hicolor/scalable/apps/org.tuna.Extensions.svg \
+        "$usr/share/icons/hicolor/scalable/apps/org.tuna.Extensions.svg"
+    fi
+    if [ -f /usr/share/gnome-shell/search-providers/org.tuna.Extensions.search-provider.ini ]; then
+      install -Dm0644 /usr/share/gnome-shell/search-providers/org.tuna.Extensions.search-provider.ini \
+        "$usr/share/gnome-shell/search-providers/org.tuna.Extensions.search-provider.ini"
+    fi
+    if [ -f /usr/share/polkit-1/actions/org.tunaos.settings.disk.policy ]; then
+      install -Dm0644 /usr/share/polkit-1/actions/org.tunaos.settings.disk.policy \
+        "$usr/share/polkit-1/actions/org.tunaos.settings.disk.policy"
+    fi
 
     # Session-scoped desktop entry overrides (never touch host /usr/share/applications)
     mkdir -p \
